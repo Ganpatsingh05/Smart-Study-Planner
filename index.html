@@ -20,6 +20,7 @@
       <button data-nav="schedule"  class="nav-btn" type="button"><svg class="nav-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg> Schedule</button>
       <button data-nav="tasks"     class="nav-btn" type="button"><svg class="nav-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg> Tasks</button>
       <button data-nav="analytics" class="nav-btn" type="button"><svg class="nav-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg> Analytics</button>
+      <button data-nav="productivity" class="nav-btn" type="button"><svg class="nav-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z"/></svg> Productivity</button>
       <button data-nav="settings"  class="nav-btn" type="button"><svg class="nav-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg> Settings</button>
     </nav>
 
@@ -142,10 +143,14 @@
             <select id="schedule-subject-select" aria-label="Select subject"></select>
             <button id="clear-schedule" class="btn" type="button">Clear Week</button>
           </div>
+          <div class="sched-custom-row">
+            <input type="text" id="schedule-custom-input" placeholder="Or type a custom task..." aria-label="Custom task" />
+            <input type="color" id="schedule-custom-color" value="#8b5cf6" title="Pick color" aria-label="Custom task color" />
+          </div>
         </div>
         <div class="day-tabs" id="day-tabs" aria-label="Select day for mobile view"></div>
         <div id="schedule-grid" class="schedule-grid" aria-label="Weekly timetable"></div>
-        <p class="muted hint">Click a slot to assign the selected subject. Click with no subject selected to clear a slot.</p>
+        <p class="muted hint">Select a subject <strong>or</strong> type a custom task, then click a slot. Click with nothing selected to clear.</p>
       </div>
     </section>
 
@@ -177,7 +182,117 @@
       </div>
     </section>
 
-    <!-- F. SETTINGS -->
+    <!-- F. PRODUCTIVITY TRACKER -->
+    <section id="productivity" class="view hidden">
+      <div class="panel">
+        <div class="panel-head">
+          <h2 class="section-title">Productivity Tracker</h2>
+          <button id="add-daily-log-btn" class="btn primary" type="button">+ Log Today</button>
+        </div>
+
+        <!-- Today's Productivity Score -->
+        <div class="prod-score-banner" id="prod-score-banner">
+          <div class="prod-score-circle" id="prod-score-circle">
+            <span id="prod-score-value">--</span>
+          </div>
+          <div class="prod-score-info">
+            <h3>Today&rsquo;s Productivity Score</h3>
+            <p class="muted" id="prod-score-formula">Score = (Deep Work &times; 2) + (Completion% / 10) &minus; (Distraction Hrs &times; 2)</p>
+          </div>
+        </div>
+
+        <!-- Daily Metrics Cards -->
+        <div class="prod-metrics" id="prod-metrics">
+          <div class="prod-metric-card">
+            <div class="prod-metric-icon"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg></div>
+            <div class="prod-metric-val" id="pm-deepwork">--</div>
+            <div class="prod-metric-label">Deep Work Hrs</div>
+          </div>
+          <div class="prod-metric-card">
+            <div class="prod-metric-icon"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg></div>
+            <div class="prod-metric-val" id="pm-completion">--</div>
+            <div class="prod-metric-label">Completion %</div>
+          </div>
+          <div class="prod-metric-card">
+            <div class="prod-metric-icon"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="3" width="20" height="14" rx="2" ry="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg></div>
+            <div class="prod-metric-val" id="pm-distraction">--</div>
+            <div class="prod-metric-label">Distraction Min</div>
+          </div>
+          <div class="prod-metric-card">
+            <div class="prod-metric-icon"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg></div>
+            <div class="prod-metric-val" id="pm-energy">--</div>
+            <div class="prod-metric-label">Energy (Avg)</div>
+          </div>
+          <div class="prod-metric-card">
+            <div class="prod-metric-icon"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 18a5 5 0 0 0-10 0"/><line x1="12" y1="2" x2="12" y2="9"/><line x1="4.22" y1="10.22" x2="5.64" y2="11.64"/><line x1="1" y1="18" x2="3" y2="18"/><line x1="21" y1="18" x2="23" y2="18"/><line x1="18.36" y1="11.64" x2="19.78" y2="10.22"/><line x1="23" y1="22" x2="1" y2="22"/><polyline points="8 6 12 2 16 6"/></svg></div>
+            <div class="prod-metric-val" id="pm-sleep">--</div>
+            <div class="prod-metric-label">Sleep Hrs</div>
+          </div>
+        </div>
+
+        <!-- Daily Logs Table -->
+        <h3 class="prod-section-heading">Daily Logs</h3>
+        <div class="prod-logs-table-wrap">
+          <table class="prod-logs-table" id="prod-logs-table">
+            <thead>
+              <tr>
+                <th>Date</th>
+                <th>Deep Work</th>
+                <th>Planned</th>
+                <th>Done</th>
+                <th>Comp %</th>
+                <th>Distract</th>
+                <th>Sleep</th>
+                <th>Energy</th>
+                <th>Score</th>
+                <th></th>
+              </tr>
+            </thead>
+            <tbody id="prod-logs-body"></tbody>
+          </table>
+        </div>
+        <div id="prod-logs-empty" class="empty-state hidden">
+          <p>No logs yet. Click &ldquo;+ Log Today&rdquo; to start tracking your productivity!</p>
+        </div>
+
+        <!-- Weekly Analysis (Sunday Review) -->
+        <h3 class="prod-section-heading">Weekly Analysis <small class="muted">(Sunday Review System)</small></h3>
+        <div class="prod-weekly-panels" id="prod-weekly-panels">
+          <div class="prod-weekly-card">
+            <h4><svg class="pw-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg> Avg Deep Work</h4>
+            <div class="prod-weekly-val" id="pw-avg-deepwork">--</div>
+            <p class="prod-weekly-hint" id="pw-deepwork-hint"></p>
+          </div>
+          <div class="prod-weekly-card">
+            <h4><svg class="pw-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 6 13.5 15.5 8.5 10.5 1 18"/><polyline points="17 6 23 6 23 12"/></svg> Avg Productivity Score</h4>
+            <div class="prod-weekly-val" id="pw-avg-score">--</div>
+            <p class="prod-weekly-hint" id="pw-score-hint"></p>
+          </div>
+          <div class="prod-weekly-card">
+            <h4><svg class="pw-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg> Avg Completion %</h4>
+            <div class="prod-weekly-val" id="pw-avg-completion">--</div>
+            <p class="prod-weekly-hint" id="pw-completion-hint"></p>
+          </div>
+          <div class="prod-weekly-card">
+            <h4><svg class="pw-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 18a5 5 0 0 0-10 0"/><line x1="12" y1="2" x2="12" y2="9"/><line x1="4.22" y1="10.22" x2="5.64" y2="11.64"/><line x1="1" y1="18" x2="3" y2="18"/><line x1="21" y1="18" x2="23" y2="18"/><line x1="18.36" y1="11.64" x2="19.78" y2="10.22"/><line x1="23" y1="22" x2="1" y2="22"/><polyline points="8 6 12 2 16 6"/></svg> Avg Sleep</h4>
+            <div class="prod-weekly-val" id="pw-avg-sleep">--</div>
+            <p class="prod-weekly-hint" id="pw-sleep-hint"></p>
+          </div>
+        </div>
+
+        <!-- Pattern Detection -->
+        <div class="prod-patterns-panel" id="prod-patterns-panel">
+          <h4><svg class="pw-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg> Pattern Detection &amp; Insights</h4>
+          <ul id="prod-patterns-list" class="prod-patterns-list"></ul>
+        </div>
+
+        <!-- Weekly Score Chart -->
+        <h3 class="prod-section-heading">Score Trend (Last 14 Days)</h3>
+        <div class="prod-chart-wrap" id="prod-chart-wrap"></div>
+      </div>
+    </section>
+
+    <!-- G. SETTINGS -->
     <section id="settings" class="view hidden">
       <div class="panel">
         <h2 class="section-title">Settings</h2>

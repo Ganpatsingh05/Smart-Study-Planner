@@ -592,6 +592,47 @@ main {
   flex-wrap: wrap;
 }
 
+/* Schedule custom task row */
+.sched-custom-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  margin-top: 6px;
+}
+
+.sched-custom-row input[type="text"] {
+  flex: 1;
+  padding: 9px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--bg);
+  color: var(--text);
+  font-size: 0.875rem;
+  transition: border-color var(--transition);
+}
+
+.sched-custom-row input[type="text"]:focus {
+  border-color: var(--accent);
+  outline: none;
+}
+
+.sched-custom-row input[type="color"] {
+  width: 38px;
+  height: 38px;
+  padding: 2px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--bg);
+  cursor: pointer;
+}
+
+.sched-custom-row .hint {
+  font-size: 0.75rem;
+  color: var(--muted);
+  white-space: nowrap;
+}
+
 /* =============================================
    LIST GROUP (subjects, tasks)
    ============================================= */
@@ -768,6 +809,8 @@ main {
   padding: 28px 24px;
   width: 100%;
   max-width: 460px;
+  max-height: calc(100vh - 40px);
+  overflow-y: auto;
   position: relative;
   box-shadow: var(--shadow-lg);
   animation: modalIn 0.2s ease;
@@ -1283,6 +1326,612 @@ select:focus {
 }
 
 /* =============================================
+   PRODUCTIVITY TRACKER
+   ============================================= */
+
+/* Score Banner */
+.prod-score-banner {
+  display: flex;
+  align-items: center;
+  gap: 24px;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 24px;
+  margin-bottom: 24px;
+}
+
+.prod-score-circle {
+  width: 100px;
+  height: 100px;
+  border-radius: 50%;
+  background: var(--border);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  border: 4px solid var(--muted);
+  transition: all var(--transition-slow);
+}
+
+.prod-score-circle.score-great {
+  border-color: var(--success);
+  background: var(--success-light);
+}
+
+.prod-score-circle.score-good {
+  border-color: var(--accent);
+  background: var(--accent-light);
+}
+
+.prod-score-circle.score-low {
+  border-color: var(--danger);
+  background: rgba(239, 68, 68, 0.08);
+}
+
+.prod-score-circle span {
+  font-size: 2rem;
+  font-weight: 800;
+  color: var(--text);
+}
+
+.prod-score-info h3 {
+  font-size: 1.125rem;
+  margin-bottom: 4px;
+}
+
+.prod-score-info .muted {
+  font-size: 0.8125rem;
+}
+
+/* Metric Cards */
+.prod-metrics {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 12px;
+  margin-bottom: 28px;
+}
+
+.prod-metric-card {
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  padding: 16px 12px;
+  text-align: center;
+  transition: box-shadow var(--transition), border-color var(--transition);
+}
+
+.prod-metric-card:hover {
+  box-shadow: var(--shadow-md);
+  border-color: var(--accent);
+}
+
+.prod-metric-icon {
+  font-size: 1.5rem;
+  margin-bottom: 6px;
+  color: var(--accent);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.prod-metric-icon svg {
+  width: 28px;
+  height: 28px;
+}
+
+.prod-metric-val {
+  font-size: 1.5rem;
+  font-weight: 800;
+  color: var(--accent);
+  line-height: 1.2;
+}
+
+.prod-metric-label {
+  font-size: 0.75rem;
+  color: var(--muted);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  margin-top: 4px;
+}
+
+/* Section Heading */
+.prod-section-heading {
+  font-size: 1.05rem;
+  font-weight: 700;
+  color: var(--text-secondary);
+  margin: 24px 0 14px;
+}
+
+.prod-section-heading small {
+  font-weight: 400;
+}
+
+/* Logs Table */
+.prod-logs-table-wrap {
+  overflow-x: auto;
+  margin-bottom: 8px;
+}
+
+.prod-logs-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.8125rem;
+}
+
+.prod-logs-table th,
+.prod-logs-table td {
+  padding: 10px 10px;
+  text-align: center;
+  border-bottom: 1px solid var(--border);
+  white-space: nowrap;
+}
+
+.prod-logs-table th {
+  background: var(--bg);
+  font-weight: 700;
+  color: var(--text-secondary);
+  text-transform: uppercase;
+  font-size: 0.6875rem;
+  letter-spacing: 0.04em;
+  position: sticky;
+  top: 0;
+}
+
+.prod-logs-table tbody tr:hover {
+  background: var(--accent-light);
+}
+
+.prod-logs-table td:last-child {
+  display: flex;
+  gap: 4px;
+  justify-content: center;
+}
+
+/* Score Pill */
+.prod-score-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 36px;
+  padding: 3px 8px;
+  border-radius: 99px;
+  font-weight: 700;
+  font-size: 0.75rem;
+}
+
+.prod-score-pill.score-great {
+  background: var(--success-light);
+  color: var(--success);
+}
+
+.prod-score-pill.score-good {
+  background: var(--accent-light);
+  color: var(--accent);
+}
+
+.prod-score-pill.score-low {
+  background: rgba(239, 68, 68, 0.1);
+  color: var(--danger);
+}
+
+/* Weekly Analysis Cards */
+.prod-weekly-panels {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 14px;
+  margin-bottom: 24px;
+}
+
+.prod-weekly-card {
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  padding: 18px;
+  text-align: center;
+}
+
+.prod-weekly-card h4 {
+  font-size: 0.8125rem;
+  color: var(--text-secondary);
+  margin-bottom: 10px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.pw-icon {
+  flex-shrink: 0;
+  vertical-align: middle;
+  color: var(--accent);
+}
+
+/* Inline hint icons */
+.hint-icon {
+  display: inline-block;
+  vertical-align: -2px;
+  margin-right: 2px;
+  flex-shrink: 0;
+}
+
+.hint-icon.hint-ok {
+  color: var(--success);
+}
+
+.hint-icon.hint-warn {
+  color: var(--warning);
+}
+
+.hint-icon.hint-fire {
+  color: var(--danger);
+}
+
+.hint-icon.hint-info {
+  color: var(--accent);
+}
+
+.prod-weekly-val {
+  font-size: 1.75rem;
+  font-weight: 800;
+  color: var(--accent);
+  line-height: 1.1;
+  margin-bottom: 8px;
+}
+
+.prod-weekly-hint {
+  font-size: 0.75rem;
+  color: var(--muted);
+  line-height: 1.4;
+}
+
+/* Patterns Panel */
+.prod-patterns-panel {
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  padding: 18px;
+  margin-bottom: 24px;
+}
+
+.prod-patterns-panel h4 {
+  font-size: 0.9375rem;
+  color: var(--text-secondary);
+  margin-bottom: 12px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.prod-patterns-panel h4 svg {
+  color: var(--accent);
+  flex-shrink: 0;
+}
+
+.prod-patterns-list {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.prod-patterns-list li {
+  padding: 10px 14px;
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-xs);
+  font-size: 0.8125rem;
+  color: var(--text-secondary);
+  line-height: 1.5;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.prod-patterns-list li svg {
+  flex-shrink: 0;
+}
+
+/* Score Trend Bar Chart */
+.prod-chart-wrap {
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  padding: 18px;
+  margin-bottom: 20px;
+}
+
+.prod-bar-chart {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 4px;
+  height: 160px;
+  padding-top: 8px;
+}
+
+.prod-bar-col {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  height: 100%;
+  justify-content: flex-end;
+}
+
+.prod-bar-tip {
+  font-size: 0.625rem;
+  font-weight: 700;
+  color: var(--text-secondary);
+}
+
+.prod-bar {
+  width: 100%;
+  max-width: 28px;
+  border-radius: 4px 4px 0 0;
+  transition: height 0.4s ease;
+  min-height: 2px;
+}
+
+.prod-bar.bar-great {
+  background: var(--success);
+}
+
+.prod-bar.bar-good {
+  background: var(--accent);
+}
+
+.prod-bar.bar-low {
+  background: var(--danger);
+}
+
+.prod-bar.bar-empty {
+  background: var(--border);
+}
+
+.prod-bar-label {
+  font-size: 0.5625rem;
+  color: var(--muted);
+  font-weight: 500;
+  text-align: center;
+  line-height: 1.3;
+}
+
+/* =============================================
+   PRODUCTIVITY LOG — TASK CHECKLIST (in modal)
+   ============================================= */
+.prod-tasks-section {
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  padding: 14px;
+  margin-bottom: 14px;
+}
+
+.prod-tasks-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 10px;
+}
+
+.prod-tasks-title {
+  font-size: 0.875rem;
+  font-weight: 700;
+  color: var(--text);
+}
+
+.prod-tasks-count {
+  font-size: 0.75rem;
+  font-weight: 700;
+  color: var(--muted);
+  background: var(--card);
+  padding: 3px 10px;
+  border-radius: 99px;
+  border: 1px solid var(--border);
+}
+
+.prod-tasks-count.all-done {
+  background: var(--success-light);
+  color: var(--success);
+  border-color: var(--success);
+}
+
+.prod-task-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  max-height: 200px;
+  overflow-y: auto;
+  margin-bottom: 10px;
+}
+
+.prod-task-empty {
+  font-size: 0.8125rem;
+  color: var(--muted);
+  font-style: italic;
+  padding: 10px 0;
+  text-align: center;
+}
+
+.prod-task-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8px 10px;
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-xs);
+  transition: background var(--transition), border-color var(--transition);
+}
+
+.prod-task-row:hover {
+  border-color: var(--accent);
+}
+
+.prod-task-row.task-checked {
+  background: var(--success-light);
+  border-color: var(--success);
+}
+
+.prod-task-row.task-checked .prod-task-text {
+  text-decoration: line-through;
+  color: var(--muted);
+}
+
+.prod-task-check-label {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  cursor: pointer;
+  flex: 1;
+  min-width: 0;
+  margin-bottom: 0 !important;
+}
+
+.prod-task-checkbox {
+  display: none;
+}
+
+.prod-task-checkmark {
+  width: 20px;
+  height: 20px;
+  border-radius: 4px;
+  border: 2px solid var(--border);
+  background: var(--bg);
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: all var(--transition);
+}
+
+.prod-task-checkbox:checked + .prod-task-checkmark {
+  background: var(--success);
+  border-color: var(--success);
+}
+
+.prod-task-checkbox:checked + .prod-task-checkmark::after {
+  content: '✓';
+  color: #fff;
+  font-size: 0.75rem;
+  font-weight: 800;
+  line-height: 1;
+}
+
+.prod-task-text {
+  font-size: 0.8125rem;
+  font-weight: 500;
+  color: var(--text);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.prod-task-remove {
+  background: none;
+  border: none;
+  color: var(--muted);
+  font-size: 1.1rem;
+  cursor: pointer;
+  padding: 2px 6px;
+  border-radius: 4px;
+  transition: color var(--transition), background var(--transition);
+  flex-shrink: 0;
+  line-height: 1;
+}
+
+.prod-task-remove:hover {
+  color: var(--danger);
+  background: rgba(239, 68, 68, 0.1);
+}
+
+.prod-task-add-row {
+  display: flex;
+  gap: 6px;
+}
+
+.prod-task-input {
+  flex: 1;
+  padding: 8px 10px;
+  font-family: var(--font);
+  font-size: 0.8125rem;
+  color: var(--text);
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-xs);
+  outline: none;
+  transition: border-color var(--transition);
+}
+
+.prod-task-input:focus {
+  border-color: var(--accent);
+}
+
+.prod-task-input::placeholder {
+  color: var(--muted);
+}
+
+/* Textarea in modal */
+.modal-box form textarea {
+  display: block;
+  width: 100%;
+  margin-top: 4px;
+  padding: 10px 12px;
+  font-family: var(--font);
+  font-size: 0.9375rem;
+  color: var(--text);
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  outline: none;
+  resize: vertical;
+  transition: border-color var(--transition), box-shadow var(--transition);
+}
+
+.modal-box form textarea:focus {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.15);
+}
+
+/* Fieldset in modal */
+.modal-box form fieldset {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  padding: 12px;
+  margin-bottom: 14px;
+}
+
+.modal-box form fieldset legend {
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: var(--text-secondary);
+  padding: 0 6px;
+}
+
+.modal-box form input[type="number"] {
+  display: block;
+  width: 100%;
+  margin-top: 4px;
+  padding: 10px 12px;
+  font-family: var(--font);
+  font-size: 0.9375rem;
+  color: var(--text);
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  outline: none;
+  transition: border-color var(--transition), box-shadow var(--transition);
+}
+
+.modal-box form input[type="number"]:focus {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.15);
+}
+
+/* =============================================
    FOOTER
    ============================================= */
 .app-footer {
@@ -1448,15 +2097,36 @@ select:focus {
 
   /* --- Controls row (schedule) --- */
   .controls {
-    flex-direction: column;
-    align-items: stretch;
+    flex-direction: row;
+    align-items: center;
   }
 
-  .controls select,
+  .controls select {
+    flex: 1;
+    min-width: 0;
+    padding: 10px;
+    font-size: 0.875rem;
+  }
+
   .controls .btn {
-    width: 100%;
+    flex: 0 0 auto;
+    width: auto;
+    padding: 10px 14px;
+    font-size: 0.875rem;
+  }
+
+  .sched-custom-row {
+    flex-direction: row;
+  }
+
+  .sched-custom-row input[type="text"] {
     padding: 12px;
     font-size: 0.9375rem;
+  }
+
+  .sched-custom-row input[type="color"] {
+    width: 48px;
+    height: 48px;
   }
 
   /* --- Subject / Task items --- */
@@ -1533,6 +2203,94 @@ select:focus {
 
   .analytics-panels {
     grid-template-columns: 1fr;
+  }
+
+  /* --- Productivity Tracker mobile --- */
+  .prod-score-banner {
+    flex-direction: column;
+    text-align: center;
+    padding: 18px;
+    gap: 14px;
+  }
+
+  .prod-score-circle {
+    width: 80px;
+    height: 80px;
+  }
+
+  .prod-score-circle span {
+    font-size: 1.5rem;
+  }
+
+  .prod-metrics {
+    grid-template-columns: repeat(2, 1fr);
+    gap: 8px;
+  }
+
+  .prod-metric-card {
+    padding: 14px 10px;
+  }
+
+  .prod-metric-card .metric-val {
+    font-size: 1.3rem;
+  }
+
+  .prod-metric-card .metric-label {
+    font-size: 0.7rem;
+  }
+
+  .prod-weekly-panels {
+    grid-template-columns: 1fr;
+    gap: 10px;
+  }
+
+  .prod-bar-chart {
+    height: 120px;
+  }
+
+  .prod-bar-label {
+    font-size: 0.5rem;
+  }
+
+  .prod-logs-table {
+    font-size: 0.75rem;
+    display: block;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .prod-logs-table th,
+  .prod-logs-table td {
+    padding: 8px 6px;
+    white-space: nowrap;
+  }
+
+  /* Pattern detection panel */
+  .prod-pattern-box {
+    padding: 14px 12px;
+  }
+
+  .prod-pattern-box ul {
+    font-size: 0.8125rem;
+  }
+
+  /* Score trend chart */
+  .prod-score-trend {
+    padding: 14px 10px;
+  }
+
+  /* Weekly panel cards */
+  .prod-weekly-card {
+    padding: 14px 12px;
+  }
+
+  .prod-weekly-card h4 {
+    font-size: 0.875rem;
+  }
+
+  /* Focus timer mobile */
+  .timer-display {
+    font-size: 2.5rem;
   }
 
   /* --- Modal full-width on phones --- */
@@ -1621,6 +2379,14 @@ select:focus {
 
   .subject-actions .btn {
     padding: 8px 14px;
+  }
+
+  .prod-metrics {
+    grid-template-columns: repeat(3, 1fr);
+  }
+
+  .prod-weekly-panels {
+    grid-template-columns: repeat(2, 1fr);
   }
 }
 

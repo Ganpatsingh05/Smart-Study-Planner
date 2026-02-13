@@ -13,10 +13,11 @@
     ss_subjects: 'subjects',
     ss_tasks:    'tasks',
     ss_schedule: 'schedule',
-    ss_prefs:    'prefs'
+    ss_prefs:    'prefs',
+    ss_prodlogs: 'prodlogs'
   };
 
-  const LS = {SUB:'ss_subjects', TASK:'ss_tasks', SCHED:'ss_schedule', PREF:'ss_prefs'};
+  const LS = {SUB:'ss_subjects', TASK:'ss_tasks', SCHED:'ss_schedule', PREF:'ss_prefs', PROD:'ss_prodlogs'};
 
 
   const $ = sel => document.querySelector(sel);
@@ -71,8 +72,8 @@
   // Re-render all views based on current localStorage
   function refreshAllViews(){
     renderDashboard(); renderSubjects(); renderTasks();
-    renderSchedule(); renderAnalytics(); applyTheme();
-    renderRecentActivity(); renderQuote();
+    renderSchedule(); renderAnalytics(); renderProductivity();
+    applyTheme(); renderRecentActivity(); renderQuote();
   }
 
 
@@ -82,6 +83,7 @@
     if(!localStorage.getItem(LS.TASK)) localStorage.setItem(LS.TASK, JSON.stringify([]));
     if(!localStorage.getItem(LS.SCHED)) localStorage.setItem(LS.SCHED, JSON.stringify([]));
     if(!localStorage.getItem(LS.PREF)) localStorage.setItem(LS.PREF, JSON.stringify({theme:'light'}));
+    if(!localStorage.getItem(LS.PROD)) localStorage.setItem(LS.PROD, JSON.stringify([]));
   }
 
   // Modal utilities
@@ -132,6 +134,7 @@
     if(id==='schedule') renderSchedule();
     if(id==='tasks') renderTasks();
     if(id==='analytics') renderAnalytics();
+    if(id==='productivity') renderProductivity();
   }
 
   // Time-based greeting
@@ -303,6 +306,20 @@
     sel.innerHTML = '';
     sel.appendChild(new Option('-- choose subject --',''));
     read(LS.SUB).forEach(s => sel.appendChild(new Option(s.name, s.id)));
+
+    // Wire up mutual exclusion only once
+    if(!sel._schedWired){
+      sel._schedWired = true;
+      sel.addEventListener('change', () => {
+        if(sel.value){ const ci = $('#schedule-custom-input'); if(ci) ci.value = ''; }
+      });
+      const customInput = $('#schedule-custom-input');
+      if(customInput){
+        customInput.addEventListener('input', () => {
+          if(customInput.value.trim()) sel.value = '';
+        });
+      }
+    }
   }
 
   function renderDayTabs(){
@@ -329,6 +346,20 @@
 
     renderDayTabs();
 
+    function renderSlotContent(slot, entry){
+      if(!entry) return;
+      if(entry.subjectId){
+        const sub = read(LS.SUB).find(x => x.id === entry.subjectId);
+        slot.innerHTML = `<div class="s-title">${sub ? sub.name : 'Unknown'}</div><div class="s-sub">${sub ? sub.priority : ''}</div>`;
+        slot.style.borderLeftColor = sub ? sub.color : '#ccc';
+      } else if(entry.customName){
+        slot.innerHTML = `<div class="s-title">${entry.customName}</div><div class="s-sub">Custom</div>`;
+        slot.style.borderLeftColor = entry.customColor || '#8b5cf6';
+      }
+      slot.style.borderLeftWidth = '3px';
+      slot.style.background = 'var(--accent-light)';
+    }
+
     if (mobile) {
       const headerHour = document.createElement('div');
       headerHour.className = 'slot'; headerHour.style.fontWeight = '700';
@@ -348,13 +379,7 @@
         const slot = document.createElement('div');
         slot.className = 'slot'; slot.dataset.day = mobileDay; slot.dataset.hour = hour;
         const entry = sched.find(s => s.day === mobileDay && s.hour === hour);
-        if (entry) {
-          const sub = read(LS.SUB).find(x => x.id === entry.subjectId);
-          slot.innerHTML = `<div class="s-title">${sub ? sub.name : 'Unknown'}</div><div class="s-sub">${sub ? sub.priority : ''}</div>`;
-          slot.style.borderLeftColor = sub ? sub.color : '#ccc';
-          slot.style.borderLeftWidth = '3px';
-          slot.style.background = 'var(--accent-light)';
-        }
+        renderSlotContent(slot, entry);
         slot.addEventListener('click', () => onSlotClick(slot));
         grid.appendChild(slot);
       }
@@ -379,13 +404,7 @@
           const slot = document.createElement('div');
           slot.className = 'slot'; slot.dataset.day = d; slot.dataset.hour = hour;
           const entry = sched.find(s => s.day === d && s.hour === hour);
-          if (entry) {
-            const sub = read(LS.SUB).find(x => x.id === entry.subjectId);
-            slot.innerHTML = `<div class="s-title">${sub ? sub.name : 'Unknown'}</div><div class="s-sub">${sub ? sub.priority : ''}</div>`;
-            slot.style.borderLeftColor = sub ? sub.color : '#ccc';
-            slot.style.borderLeftWidth = '3px';
-            slot.style.background = 'var(--accent-light)';
-          }
+          renderSlotContent(slot, entry);
           slot.addEventListener('click', () => onSlotClick(slot));
           grid.appendChild(slot);
         }
@@ -400,15 +419,33 @@
   });
 
   function onSlotClick(slot){
-    const subjSel = $('#schedule-subject-select'); const subjectId = subjSel.value;
+    const subjSel = $('#schedule-subject-select');
+    const customInput = $('#schedule-custom-input');
+    const customColor = $('#schedule-custom-color');
+    const subjectId = subjSel.value;
+    const customName = customInput ? customInput.value.trim() : '';
     const day = Number(slot.dataset.day); const hour = Number(slot.dataset.hour);
-    if(!subjectId){
-      let sched = read(LS.SCHED).filter(e=>!(e.day===day && e.hour===hour)); write(LS.SCHED,sched); renderSchedule(); showToast('Cleared slot'); return;
+
+    // Nothing selected → clear the slot
+    if(!subjectId && !customName){
+      let sched = read(LS.SCHED).filter(e=>!(e.day===day && e.hour===hour));
+      write(LS.SCHED, sched); renderSchedule(); showToast('Cleared slot'); return;
     }
-    const sched = read(LS.SCHED); const existing = sched.find(e=>e.day===day && e.hour===hour);
-    if(existing && existing.subjectId!==subjectId){ if(!confirm('Replace existing scheduled subject?')) return; }
+
+    const sched = read(LS.SCHED);
+    const existing = sched.find(e=>e.day===day && e.hour===hour);
+    if(existing){ if(!confirm('Replace existing entry in this slot?')) return; }
     const newSched = sched.filter(e=>!(e.day===day && e.hour===hour));
-    newSched.push({day,hour,subjectId}); write(LS.SCHED,newSched);
+
+    if(customName){
+      // Custom task entry
+      newSched.push({ day, hour, customName, customColor: customColor ? customColor.value : '#8b5cf6' });
+    } else {
+      // Subject entry
+      newSched.push({ day, hour, subjectId });
+    }
+
+    write(LS.SCHED, newSched);
     renderSchedule(); showToast('Scheduled'); renderDashboard();
   }
 
@@ -451,11 +488,12 @@
       today.innerHTML = '<li style="color:var(--muted);font-style:italic">No sessions today</li>';
     } else {
       todaySched.slice(0,6).forEach(s=>{
-        const sub = subs.find(x=>x.id===s.subjectId);
+        const sub = s.subjectId ? subs.find(x=>x.id===s.subjectId) : null;
+        const name = sub ? sub.name : (s.customName || 'Unknown');
         const li = document.createElement('li');
         const currentHour = now.getHours();
         const isNow = s.hour === currentHour;
-        li.innerHTML = `<span style="${isNow?'font-weight:700;color:var(--accent)':''}">${s.hour}:00</span> — ${sub?sub.name:'Unknown'} ${isNow?'<small style="color:var(--accent)">(now)</small>':''}`;
+        li.innerHTML = `<span style="${isNow?'font-weight:700;color:var(--accent)':''}">${s.hour}:00</span> — ${name} ${isNow?'<small style="color:var(--accent)">(now)</small>':''}`;
         today.appendChild(li);
       });
     }
@@ -642,6 +680,523 @@
   }
 
 
+  /* ======== PRODUCTIVITY TRACKER ======== */
+
+  // SVG icons for productivity hints/patterns (14px inline icons)
+  const PROD_ICONS = {
+    warn:    '<svg class="hint-icon hint-warn" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>',
+    check:   '<svg class="hint-icon hint-ok" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>',
+    up:      '<svg class="hint-icon hint-info" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 6 13.5 15.5 8.5 10.5 1 18"/><polyline points="17 6 23 6 23 12"/></svg>',
+    fire:    '<svg class="hint-icon hint-fire" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>',
+    thumb:   '<svg class="hint-icon hint-ok" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M14 9V5a3 3 0 0 0-3-3l-4 9v11h11.28a2 2 0 0 0 2-1.7l1.38-9a2 2 0 0 0-2-2.3H14z"/><path d="M7 22H4a2 2 0 0 1-2-2v-7a2 2 0 0 1 2-2h3"/></svg>',
+    clip:    '<svg class="hint-icon hint-info" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><rect x="8" y="2" width="8" height="4" rx="1" ry="1"/></svg>',
+    meh:     '<svg class="hint-icon hint-warn" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="8" y1="15" x2="16" y2="15"/><line x1="9" y1="9" x2="9.01" y2="9"/><line x1="15" y1="9" x2="15.01" y2="9"/></svg>',
+    link:    '<svg class="hint-icon hint-info" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>',
+    down:    '<svg class="hint-icon hint-warn" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 18 13.5 8.5 8.5 13.5 1 6"/><polyline points="17 18 23 18 23 12"/></svg>',
+    phone:   '<svg class="hint-icon hint-warn" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="2" width="14" height="20" rx="2" ry="2"/><line x1="12" y1="18" x2="12.01" y2="18"/></svg>',
+    bolt:    '<svg class="hint-icon hint-fire" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>',
+    cal:     '<svg class="hint-icon hint-info" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>',
+    trophy:  '<svg class="hint-icon hint-fire" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"/><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/><path d="M4 22h16"/><path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"/><path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22"/><path d="M18 2H6v7a6 6 0 0 0 12 0V2z"/></svg>',
+    chart:   '<svg class="hint-icon hint-info" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg>',
+  };
+
+  function todayKey(){
+    const d = new Date();
+    return d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0') + '-' + String(d.getDate()).padStart(2,'0');
+  }
+
+  function calcProductivityScore(log){
+    const deepWork = parseFloat(log.deepWork) || 0;
+    const planned = parseInt(log.tasksPlanned) || (log.dailyTasks ? log.dailyTasks.length : 0);
+    const completed = parseInt(log.tasksCompleted) || (log.dailyTasks ? log.dailyTasks.filter(t=>t.done).length : 0);
+    const distractionMin = parseFloat(log.distractionTime) || 0;
+    const completionPct = planned > 0 ? (completed / planned) * 100 : 0;
+    const distractionHrs = distractionMin / 60;
+    return parseFloat(((deepWork * 2) + (completionPct / 10) - (distractionHrs * 2)).toFixed(1));
+  }
+
+  function getCompletionPct(log){
+    const planned = parseInt(log.tasksPlanned) || (log.dailyTasks ? log.dailyTasks.length : 0);
+    const completed = parseInt(log.tasksCompleted) || (log.dailyTasks ? log.dailyTasks.filter(t=>t.done).length : 0);
+    return planned > 0 ? Math.round((completed / planned) * 100) : 0;
+  }
+
+  function getTaskCounts(log){
+    if(log.dailyTasks && log.dailyTasks.length > 0){
+      return { planned: log.dailyTasks.length, completed: log.dailyTasks.filter(t=>t.done).length };
+    }
+    return { planned: parseInt(log.tasksPlanned)||0, completed: parseInt(log.tasksCompleted)||0 };
+  }
+
+  function getAvgEnergy(log){
+    const m = parseFloat(log.energyMorning) || 0;
+    const a = parseFloat(log.energyAfternoon) || 0;
+    const e = parseFloat(log.energyEvening) || 0;
+    let cnt = 0;
+    let sum = 0;
+    if(log.energyMorning){ cnt++; sum += m; }
+    if(log.energyAfternoon){ cnt++; sum += a; }
+    if(log.energyEvening){ cnt++; sum += e; }
+    return cnt > 0 ? (sum / cnt).toFixed(1) : 0;
+  }
+
+  function openDailyLogForm(existingLog){
+    const isEdit = !!existingLog;
+    const log = existingLog || {};
+
+    // Build the list of tasks to show in the checklist
+    // Start with existing tasks from the Tasks manager (pending ones)
+    const allTasks = read(LS.TASK);
+    const pendingTasks = allTasks.filter(t => t.status !== 'completed');
+    const completedTasks = allTasks.filter(t => t.status === 'completed');
+
+    // If editing, use saved dailyTasks; otherwise build from current tasks
+    let dailyTasks = [];
+    if(isEdit && log.dailyTasks){
+      dailyTasks = log.dailyTasks.map(t => ({...t}));
+    } else {
+      // Auto-populate: all pending tasks as unchecked, recently completed as checked
+      pendingTasks.forEach(t => {
+        dailyTasks.push({ title: t.title, done: false, taskId: t.id });
+      });
+      // Include tasks completed today
+      const todayStr = log.date || todayKey();
+      completedTasks.forEach(t => {
+        // avoid duplicates
+        if(!dailyTasks.find(dt => dt.taskId === t.id)){
+          dailyTasks.push({ title: t.title, done: true, taskId: t.id });
+        }
+      });
+    }
+
+    const form = document.createElement('form');
+    form.className = 'prod-log-form';
+    form.innerHTML = `
+      <h3>${isEdit ? 'Edit' : 'Log'} Daily Productivity</h3>
+      <label>Date <input name="date" type="date" required value="${log.date || todayKey()}"></label>
+      <label>Deep Work Hours <input name="deepWork" type="number" step="0.5" min="0" max="24" required value="${log.deepWork || ''}" placeholder="e.g. 4.5"></label>
+
+      <div class="prod-tasks-section">
+        <div class="prod-tasks-header">
+          <span class="prod-tasks-title">Today&rsquo;s Tasks</span>
+          <span class="prod-tasks-count" id="log-task-count">0 / 0</span>
+        </div>
+        <div class="prod-task-list" id="log-task-list"></div>
+        <div class="prod-task-add-row">
+          <input type="text" id="log-task-input" placeholder="Add a quick task..." class="prod-task-input" />
+          <button type="button" id="log-task-add-btn" class="btn btn-sm primary">+ Add</button>
+        </div>
+      </div>
+
+      <label>Distraction Time (minutes) <input name="distractionTime" type="number" min="0" required value="${log.distractionTime || ''}" placeholder="e.g. 45"></label>
+      <label>Sleep Hours <input name="sleepHours" type="number" step="0.5" min="0" max="24" required value="${log.sleepHours || ''}" placeholder="e.g. 7"></label>
+      <fieldset style="border:1px solid var(--border);border-radius:var(--radius-sm);padding:12px;margin-bottom:14px">
+        <legend style="font-size:0.875rem;font-weight:600;color:var(--text-secondary);padding:0 6px">Energy Level (1–10)</legend>
+        <label>Morning <input name="energyMorning" type="number" min="1" max="10" value="${log.energyMorning || ''}" placeholder="1-10"></label>
+        <label>Afternoon <input name="energyAfternoon" type="number" min="1" max="10" value="${log.energyAfternoon || ''}" placeholder="1-10"></label>
+        <label>Evening <input name="energyEvening" type="number" min="1" max="10" value="${log.energyEvening || ''}" placeholder="1-10"></label>
+      </fieldset>
+      <label>What went well? <textarea name="wentWell" rows="2" placeholder="e.g. Finished 3 DSA problems">${log.wentWell || ''}</textarea></label>
+      <label>What wasted time? <textarea name="wastedTime" rows="2" placeholder="e.g. 30 min scrolling Instagram">${log.wastedTime || ''}</textarea></label>
+      <div style="margin-top:14px"><button class="btn primary" style="width:100%">${isEdit ? 'Update' : 'Save'} Log</button></div>`;
+
+    // Render task checklist inside the form
+    const taskListEl = form.querySelector('#log-task-list');
+    const taskCountEl = form.querySelector('#log-task-count');
+
+    function updateTaskCount(){
+      const done = dailyTasks.filter(t => t.done).length;
+      taskCountEl.textContent = `${done} / ${dailyTasks.length} done`;
+      taskCountEl.className = 'prod-tasks-count' + (dailyTasks.length > 0 && done === dailyTasks.length ? ' all-done' : '');
+    }
+
+    function renderTaskChecklist(){
+      taskListEl.innerHTML = '';
+      if(dailyTasks.length === 0){
+        taskListEl.innerHTML = '<div class="prod-task-empty">No tasks added. Add tasks below or they auto-load from your Task Manager.</div>';
+        updateTaskCount();
+        return;
+      }
+      dailyTasks.forEach((task, idx) => {
+        const row = document.createElement('div');
+        row.className = 'prod-task-row' + (task.done ? ' task-checked' : '');
+        row.innerHTML = `
+          <label class="prod-task-check-label">
+            <input type="checkbox" class="prod-task-checkbox" data-idx="${idx}" ${task.done ? 'checked' : ''} />
+            <span class="prod-task-checkmark"></span>
+            <span class="prod-task-text">${task.title}</span>
+          </label>
+          <button type="button" class="prod-task-remove" data-idx="${idx}" title="Remove">&times;</button>`;
+        taskListEl.appendChild(row);
+      });
+
+      // Checkbox toggle
+      taskListEl.querySelectorAll('.prod-task-checkbox').forEach(cb => {
+        cb.addEventListener('change', e => {
+          const i = parseInt(e.target.dataset.idx);
+          dailyTasks[i].done = e.target.checked;
+          renderTaskChecklist();
+        });
+      });
+
+      // Remove button
+      taskListEl.querySelectorAll('.prod-task-remove').forEach(btn => {
+        btn.addEventListener('click', e => {
+          const i = parseInt(e.target.dataset.idx);
+          dailyTasks.splice(i, 1);
+          renderTaskChecklist();
+        });
+      });
+
+      updateTaskCount();
+    }
+
+    renderTaskChecklist();
+
+    // Add task button
+    const addInput = form.querySelector('#log-task-input');
+    const addBtn = form.querySelector('#log-task-add-btn');
+    function addQuickTask(){
+      const val = addInput.value.trim();
+      if(!val) return;
+      dailyTasks.push({ title: val, done: false, taskId: null });
+      addInput.value = '';
+      renderTaskChecklist();
+      addInput.focus();
+    }
+    addBtn.addEventListener('click', addQuickTask);
+    addInput.addEventListener('keydown', e => {
+      if(e.key === 'Enter'){ e.preventDefault(); addQuickTask(); }
+    });
+
+    form.addEventListener('submit', e => {
+      e.preventDefault();
+      const fd = new FormData(form);
+      const entry = {
+        id: isEdit ? log.id : uid('prod_'),
+        date: fd.get('date'),
+        deepWork: parseFloat(fd.get('deepWork')),
+        dailyTasks: dailyTasks.map(t => ({ title: t.title, done: t.done, taskId: t.taskId || null })),
+        tasksPlanned: dailyTasks.length,
+        tasksCompleted: dailyTasks.filter(t => t.done).length,
+        distractionTime: parseFloat(fd.get('distractionTime')),
+        sleepHours: parseFloat(fd.get('sleepHours')),
+        energyMorning: fd.get('energyMorning') ? parseInt(fd.get('energyMorning')) : null,
+        energyAfternoon: fd.get('energyAfternoon') ? parseInt(fd.get('energyAfternoon')) : null,
+        energyEvening: fd.get('energyEvening') ? parseInt(fd.get('energyEvening')) : null,
+        wentWell: fd.get('wentWell').trim(),
+        wastedTime: fd.get('wastedTime').trim(),
+        created: isEdit ? log.created : Date.now()
+      };
+
+      // Also sync task status back to the main Task Manager
+      let mainTasks = read(LS.TASK);
+      dailyTasks.forEach(dt => {
+        if(dt.taskId){
+          const mainTask = mainTasks.find(t => t.id === dt.taskId);
+          if(mainTask){
+            mainTask.status = dt.done ? 'completed' : 'pending';
+          }
+        }
+      });
+      write(LS.TASK, mainTasks);
+
+      let logs = read(LS.PROD);
+      if(isEdit){
+        const idx = logs.findIndex(l => l.id === log.id);
+        if(idx !== -1) logs[idx] = entry;
+      } else {
+        const dup = logs.findIndex(l => l.date === entry.date);
+        if(dup !== -1){
+          if(!confirm('A log for this date already exists. Replace it?')) return;
+          logs[dup] = entry;
+        } else {
+          logs.push(entry);
+        }
+      }
+      write(LS.PROD, logs);
+      hideModal();
+      renderProductivity();
+      renderTasks();
+      renderDashboard();
+      showToast(isEdit ? 'Log updated' : 'Daily log saved');
+    });
+    showModal(form);
+  }
+
+  function renderProductivity(){
+    const logs = read(LS.PROD);
+    logs.sort((a,b) => b.date.localeCompare(a.date));
+
+    // --- Today's metrics ---
+    const todayLog = logs.find(l => l.date === todayKey());
+
+    if(todayLog){
+      const score = calcProductivityScore(todayLog);
+      const compPct = getCompletionPct(todayLog);
+      const avgE = getAvgEnergy(todayLog);
+
+      const scoreEl = $('#prod-score-value');
+      if(scoreEl) scoreEl.textContent = score;
+      const circleEl = $('#prod-score-circle');
+      if(circleEl){
+        circleEl.className = 'prod-score-circle ' + (score >= 8 ? 'score-great' : score >= 4 ? 'score-good' : 'score-low');
+      }
+
+      const pmDw = $('#pm-deepwork'); if(pmDw) pmDw.textContent = todayLog.deepWork + 'h';
+      const pmComp = $('#pm-completion'); if(pmComp) pmComp.textContent = compPct + '%';
+      const pmDist = $('#pm-distraction'); if(pmDist) pmDist.textContent = todayLog.distractionTime + 'm';
+      const pmEn = $('#pm-energy'); if(pmEn) pmEn.textContent = avgE;
+      const pmSl = $('#pm-sleep'); if(pmSl) pmSl.textContent = todayLog.sleepHours + 'h';
+    } else {
+      $('#prod-score-value').textContent = '--';
+      $('#prod-score-circle').className = 'prod-score-circle';
+      ['pm-deepwork','pm-completion','pm-distraction','pm-energy','pm-sleep'].forEach(id => {
+        const el = $('#'+id); if(el) el.textContent = '--';
+      });
+    }
+
+    // --- Logs Table ---
+    const tbody = $('#prod-logs-body');
+    const emptyEl = $('#prod-logs-empty');
+    tbody.innerHTML = '';
+
+    if(logs.length === 0){
+      if(emptyEl) emptyEl.classList.remove('hidden');
+    } else {
+      if(emptyEl) emptyEl.classList.add('hidden');
+      logs.forEach(log => {
+        const score = calcProductivityScore(log);
+        const compPct = getCompletionPct(log);
+        const avgE = getAvgEnergy(log);
+        const tc = getTaskCounts(log);
+        const scoreClass = score >= 8 ? 'score-great' : score >= 4 ? 'score-good' : 'score-low';
+        const tr = document.createElement('tr');
+        tr.innerHTML = `
+          <td>${log.date}</td>
+          <td>${log.deepWork}h</td>
+          <td>${tc.planned}</td>
+          <td>${tc.completed}</td>
+          <td>${compPct}%</td>
+          <td>${log.distractionTime}m</td>
+          <td>${log.sleepHours}h</td>
+          <td>${avgE}</td>
+          <td><span class="prod-score-pill ${scoreClass}">${score}</span></td>
+          <td>
+            <button class="btn btn-sm" data-id="${log.id}" data-action="edit-log">Edit</button>
+            <button class="btn danger btn-sm" data-id="${log.id}" data-action="del-log">Del</button>
+          </td>`;
+        tbody.appendChild(tr);
+      });
+      tbody.querySelectorAll('button[data-action]').forEach(btn => {
+        btn.addEventListener('click', e => {
+          const id = e.target.dataset.id;
+          const action = e.target.dataset.action;
+          if(action === 'edit-log'){
+            const log = read(LS.PROD).find(l => l.id === id);
+            if(log) openDailyLogForm(log);
+          }
+          if(action === 'del-log'){
+            if(!confirm('Delete this log?')) return;
+            const prodLogs = read(LS.PROD).filter(l => l.id !== id);
+            write(LS.PROD, prodLogs);
+            renderProductivity();
+            showToast('Log deleted');
+          }
+        });
+      });
+    }
+
+    // --- Weekly Analysis ---
+    renderWeeklyAnalysis(logs);
+
+    // --- Score Trend Chart ---
+    renderScoreTrend(logs);
+  }
+
+  function renderWeeklyAnalysis(allLogs){
+    // Get logs from last 7 days
+    const now = new Date();
+    const weekAgo = new Date(now);
+    weekAgo.setDate(weekAgo.getDate() - 6);
+    const weekKey = weekAgo.getFullYear() + '-' + String(weekAgo.getMonth()+1).padStart(2,'0') + '-' + String(weekAgo.getDate()).padStart(2,'0');
+    const weekLogs = allLogs.filter(l => l.date >= weekKey);
+
+    const n = weekLogs.length;
+
+    // Avg deep work
+    const avgDw = n > 0 ? (weekLogs.reduce((s,l) => s + (parseFloat(l.deepWork)||0), 0) / n).toFixed(1) : '--';
+    const dwEl = $('#pw-avg-deepwork'); if(dwEl) dwEl.textContent = avgDw !== '--' ? avgDw + 'h' : '--';
+    const dwHint = $('#pw-deepwork-hint');
+    if(dwHint){
+      if(avgDw === '--') dwHint.textContent = 'No data this week';
+      else if(parseFloat(avgDw) < 3) dwHint.innerHTML = PROD_ICONS.warn + ' Below 3h — focus system needs improvement';
+      else if(parseFloat(avgDw) >= 4) dwHint.innerHTML = PROD_ICONS.check + ' Great! 4h+ average — solid direction';
+      else dwHint.innerHTML = PROD_ICONS.up + ' Getting there — aim for 4h+';
+    }
+
+    // Avg productivity score
+    const avgScore = n > 0 ? (weekLogs.reduce((s,l) => s + calcProductivityScore(l), 0) / n).toFixed(1) : '--';
+    const scoreEl = $('#pw-avg-score'); if(scoreEl) scoreEl.textContent = avgScore;
+    const scoreHint = $('#pw-score-hint');
+    if(scoreHint){
+      if(avgScore === '--') scoreHint.textContent = 'No data this week';
+      else if(parseFloat(avgScore) >= 8) scoreHint.innerHTML = PROD_ICONS.fire + ' Excellent weekly performance';
+      else if(parseFloat(avgScore) >= 4) scoreHint.innerHTML = PROD_ICONS.thumb + ' Decent — push for consistency';
+      else scoreHint.innerHTML = PROD_ICONS.warn + ' Low — identify and remove time leaks';
+    }
+
+    // Avg completion %
+    const avgComp = n > 0 ? Math.round(weekLogs.reduce((s,l) => s + getCompletionPct(l), 0) / n) : '--';
+    const compEl = $('#pw-avg-completion'); if(compEl) compEl.textContent = avgComp !== '--' ? avgComp + '%' : '--';
+    const compHint = $('#pw-completion-hint');
+    if(compHint){
+      if(avgComp === '--') compHint.textContent = 'No data this week';
+      else if(avgComp >= 80) compHint.innerHTML = PROD_ICONS.check + ' High completion rate — well planned';
+      else if(avgComp >= 50) compHint.innerHTML = PROD_ICONS.clip + ' Plan fewer tasks or improve focus';
+      else compHint.innerHTML = PROD_ICONS.warn + ' Over-planning? Reduce task count';
+    }
+
+    // Avg sleep
+    const avgSleep = n > 0 ? (weekLogs.reduce((s,l) => s + (parseFloat(l.sleepHours)||0), 0) / n).toFixed(1) : '--';
+    const sleepEl = $('#pw-avg-sleep'); if(sleepEl) sleepEl.textContent = avgSleep !== '--' ? avgSleep + 'h' : '--';
+    const sleepHint = $('#pw-sleep-hint');
+    if(sleepHint){
+      if(avgSleep === '--') sleepHint.textContent = 'No data this week';
+      else if(parseFloat(avgSleep) >= 7) sleepHint.innerHTML = PROD_ICONS.check + ' Good sleep — supports focus';
+      else if(parseFloat(avgSleep) >= 6) sleepHint.innerHTML = PROD_ICONS.meh + ' Borderline — try to get 7h+';
+      else sleepHint.innerHTML = PROD_ICONS.warn + ' Sleep deficit hurts productivity';
+    }
+
+    // --- Pattern Detection ---
+    const patternList = $('#prod-patterns-list');
+    if(!patternList) return;
+    patternList.innerHTML = '';
+
+    if(n < 2){
+      patternList.innerHTML = '<li class="muted">Need at least 2 daily logs to detect patterns.</li>';
+      return;
+    }
+
+    const patterns = [];
+
+    // Sleep vs productivity correlation
+    const lowSleepLogs = weekLogs.filter(l => (parseFloat(l.sleepHours)||0) < 6);
+    const goodSleepLogs = weekLogs.filter(l => (parseFloat(l.sleepHours)||0) >= 7);
+    if(lowSleepLogs.length > 0 && goodSleepLogs.length > 0){
+      const avgScoreLow = lowSleepLogs.reduce((s,l) => s + calcProductivityScore(l), 0) / lowSleepLogs.length;
+      const avgScoreGood = goodSleepLogs.reduce((s,l) => s + calcProductivityScore(l), 0) / goodSleepLogs.length;
+      if(avgScoreGood > avgScoreLow + 1){
+        patterns.push(PROD_ICONS.link + ' Low sleep days have lower productivity scores. Sleep matters!');
+      }
+    }
+
+    // Biggest time leak (most common "wastedTime" words)
+    const wasteWords = {};
+    weekLogs.forEach(l => {
+      if(l.wastedTime){
+        l.wastedTime.toLowerCase().split(/[\s,;.]+/).forEach(w => {
+          if(w.length > 3) wasteWords[w] = (wasteWords[w]||0) + 1;
+        });
+      }
+    });
+    const topWaste = Object.entries(wasteWords).sort((a,b)=>b[1]-a[1])[0];
+    if(topWaste && topWaste[1] >= 2){
+      patterns.push(PROD_ICONS.down + ` Biggest time leak keyword: "${topWaste[0]}" (mentioned ${topWaste[1]} times)`);
+    }
+
+    // High distraction days
+    const highDistract = weekLogs.filter(l => (parseFloat(l.distractionTime)||0) > 60);
+    if(highDistract.length > 0){
+      patterns.push(PROD_ICONS.phone + ` ${highDistract.length} day${highDistract.length>1?'s':''} with 60+ min distractions this week`);
+    }
+
+    // Energy pattern
+    const energyLogs = weekLogs.filter(l => l.energyMorning && l.energyAfternoon && l.energyEvening);
+    if(energyLogs.length >= 2){
+      const avgMorn = energyLogs.reduce((s,l)=>s+l.energyMorning,0)/energyLogs.length;
+      const avgAft = energyLogs.reduce((s,l)=>s+l.energyAfternoon,0)/energyLogs.length;
+      const avgEve = energyLogs.reduce((s,l)=>s+l.energyEvening,0)/energyLogs.length;
+      const best = avgMorn >= avgAft && avgMorn >= avgEve ? 'Morning' : avgAft >= avgEve ? 'Afternoon' : 'Evening';
+      patterns.push(PROD_ICONS.bolt + ` Peak energy period: ${best} — schedule deep work here`);
+    }
+
+    // Weekend vs weekday comparison
+    const weekdays = weekLogs.filter(l => { const d = new Date(l.date).getDay(); return d >= 1 && d <= 5; });
+    const weekends = weekLogs.filter(l => { const d = new Date(l.date).getDay(); return d === 0 || d === 6; });
+    if(weekdays.length > 0 && weekends.length > 0){
+      const wdScore = weekdays.reduce((s,l)=>s+calcProductivityScore(l),0)/weekdays.length;
+      const weScore = weekends.reduce((s,l)=>s+calcProductivityScore(l),0)/weekends.length;
+      if(wdScore > weScore + 1.5) patterns.push(PROD_ICONS.cal + ' Weekends are significantly less productive than weekdays');
+      else if(weScore > wdScore + 1.5) patterns.push(PROD_ICONS.cal + ' Weekends are more productive — consider your weekday schedule');
+    }
+
+    // Best and worst days
+    if(weekLogs.length >= 3){
+      const sorted = [...weekLogs].sort((a,b) => calcProductivityScore(b) - calcProductivityScore(a));
+      patterns.push(PROD_ICONS.trophy + ` Best day: ${sorted[0].date} (Score: ${calcProductivityScore(sorted[0])})`);
+      patterns.push(PROD_ICONS.down + ` Worst day: ${sorted[sorted.length-1].date} (Score: ${calcProductivityScore(sorted[sorted.length-1])})`);
+    }
+
+    if(patterns.length === 0){
+      patterns.push(PROD_ICONS.chart + ' Keep logging! More data = better insights.');
+    }
+
+    patterns.forEach(p => {
+      const li = document.createElement('li');
+      li.innerHTML = p;
+      patternList.appendChild(li);
+    });
+  }
+
+  function renderScoreTrend(allLogs){
+    const wrap = $('#prod-chart-wrap');
+    if(!wrap) return;
+    wrap.innerHTML = '';
+
+    // Last 14 days
+    const days = [];
+    for(let i = 13; i >= 0; i--){
+      const d = new Date();
+      d.setDate(d.getDate() - i);
+      days.push(d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0') + '-' + String(d.getDate()).padStart(2,'0'));
+    }
+
+    const scores = days.map(dateKey => {
+      const log = allLogs.find(l => l.date === dateKey);
+      return log ? calcProductivityScore(log) : null;
+    });
+
+    const maxScore = Math.max(...scores.filter(s => s !== null), 10);
+    const minScore = Math.min(...scores.filter(s => s !== null), 0);
+    const range = Math.max(maxScore - Math.min(minScore, 0), 1);
+
+    let chartHTML = '<div class="prod-bar-chart">';
+    days.forEach((dateKey, i) => {
+      const score = scores[i];
+      const label = dateKey.slice(5); // MM-DD
+      const dayName = new Date(dateKey).toLocaleDateString('en', {weekday:'short'});
+      if(score !== null){
+        const hPct = Math.max(((score - Math.min(minScore,0)) / range) * 100, 4);
+        const scoreClass = score >= 8 ? 'bar-great' : score >= 4 ? 'bar-good' : 'bar-low';
+        chartHTML += `<div class="prod-bar-col">
+          <div class="prod-bar-tip">${score}</div>
+          <div class="prod-bar ${scoreClass}" style="height:${hPct}%"></div>
+          <span class="prod-bar-label">${dayName}<br>${label}</span>
+        </div>`;
+      } else {
+        chartHTML += `<div class="prod-bar-col">
+          <div class="prod-bar-tip">-</div>
+          <div class="prod-bar bar-empty" style="height:4%"></div>
+          <span class="prod-bar-label">${dayName}<br>${label}</span>
+        </div>`;
+      }
+    });
+    chartHTML += '</div>';
+    wrap.innerHTML = chartHTML;
+  }
+
+
   /* ======== SETTINGS ======== */
   function applyTheme(){
     const prefs = read(LS.PREF);
@@ -658,7 +1213,7 @@
     showToast(prefs.theme==='dark' ? 'Dark mode on' : 'Light mode on');
   }
   function exportData(){
-    const data = {subjects:read(LS.SUB), tasks:read(LS.TASK), schedule:read(LS.SCHED), prefs:read(LS.PREF)};
+    const data = {subjects:read(LS.SUB), tasks:read(LS.TASK), schedule:read(LS.SCHED), prefs:read(LS.PREF), prodlogs:read(LS.PROD)};
     const blob = new Blob([JSON.stringify(data,null,2)],{type:'application/json'});
     const url = URL.createObjectURL(blob);
     const a=document.createElement('a'); a.href=url; a.download='smart-study-planner-export.json';
@@ -670,6 +1225,7 @@
     // Only clear localStorage — never touch Firebase
     localStorage.removeItem(LS.SUB); localStorage.removeItem(LS.TASK);
     localStorage.removeItem(LS.SCHED); localStorage.removeItem(LS.PREF);
+    localStorage.removeItem(LS.PROD);
     ensureDefaults();
     // Restore data from Firebase into the now-empty localStorage
     syncFromFirebase().then(() => {
@@ -888,6 +1444,7 @@
 
     $('#add-subject-btn').addEventListener('click',()=>openSubjectForm());
     $('#add-task-btn').addEventListener('click',openTaskForm);
+    $('#add-daily-log-btn').addEventListener('click',()=>openDailyLogForm());
     $('#clear-schedule').addEventListener('click',()=>{
       if(!confirm('Clear entire week schedule?')) return;
       write(LS.SCHED,[]); renderSchedule(); renderDashboard(); showToast('Week cleared');
@@ -910,6 +1467,23 @@
       checkDeadlines();
     });
     setInterval(checkDeadlines, 60*60*1000);
+
+    // Auto-refresh all views at midnight so dates stay current
+    function scheduleMidnightRefresh(){
+      const now = new Date();
+      const midnight = new Date(now.getFullYear(), now.getMonth(), now.getDate()+1, 0, 0, 5);
+      const ms = midnight - now;
+      setTimeout(() => {
+        refreshAllViews();
+        scheduleMidnightRefresh();
+      }, ms);
+    }
+    scheduleMidnightRefresh();
+
+    // Also refresh when user returns to the tab (e.g. after sleeping)
+    document.addEventListener('visibilitychange', () => {
+      if(!document.hidden) refreshAllViews();
+    });
   }
 
   document.addEventListener('DOMContentLoaded', init);
